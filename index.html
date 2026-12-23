@@ -10,6 +10,7 @@ body{font-family:Arial,sans-serif;background:#101b16;color:#fff;text-align:cente
 .container{max-width:650px;margin:auto}
 video,canvas,#preview{width:100%;max-width:560px;border-radius:12px;background:#26352d;margin:12px auto}
 button{padding:13px 20px;margin:6px;border:0;border-radius:8px;cursor:pointer;font-weight:bold}
+button:disabled{opacity:.5;cursor:not-allowed}
 .primary{background:#20b45a;color:white}
 .secondary{background:#35483c;color:white}
 #status{color:#b9d8c4;margin:16px}
@@ -21,9 +22,11 @@ button{padding:13px 20px;margin:6px;border:0;border-radius:8px;cursor:pointer;fo
 <h2>🏓 PICKLEBALL HUB</h2>
 <h3>Open Play - Webcam Capture</h3>
 <p id="status">Click Start Camera to request permission.</p>
+
 <video id="video" autoplay playsinline muted></video>
 <canvas id="canvas" class="hidden"></canvas>
 <img id="preview" class="hidden" alt="Captured photo">
+
 <div>
 <button class="primary" id="start">Start Camera</button>
 <button class="primary hidden" id="capture">Capture Photo</button>
@@ -33,7 +36,8 @@ button{padding:13px 20px;margin:6px;border:0;border-radius:8px;cursor:pointer;fo
 </div>
 
 <script>
-let stream=null,capturedPhoto=null;
+let stream=null;
+let capturedPhoto=null;
 
 const params=new URLSearchParams(location.search);
 const target=params.get('target')==='receipt'?'receipt':'photo';
@@ -43,10 +47,10 @@ let safeReturnOrigin='';
 
 try{
   const u=new URL(returnOrigin);
-  const validHost=
-    u.hostname==='script.google.com' ||
-    u.hostname.endsWith('.script.googleusercontent.com') ||
-    u.hostname==='script.googleusercontent.com';
+  const validHost =
+    u.hostname === 'script.google.com' ||
+    u.hostname.endsWith('.googleusercontent.com') ||
+    u.hostname === 'googleusercontent.com';
 
   if(u.protocol==='https:' && validHost){
     safeReturnOrigin=u.origin;
@@ -67,8 +71,9 @@ function stopCamera(){
 
 document.getElementById('start').onclick=async()=>{
   try{
-    if(!navigator.mediaDevices?.getUserMedia)
+    if(!navigator.mediaDevices?.getUserMedia){
       throw new Error('Camera API unavailable. Open using HTTPS.');
+    }
 
     statusText.textContent='Requesting camera permission...';
 
@@ -123,6 +128,7 @@ document.getElementById('retake').onclick=()=>{
 
   document.getElementById('retake').classList.add('hidden');
   document.getElementById('use').classList.add('hidden');
+  document.getElementById('use').disabled=false;
   document.getElementById('start').classList.remove('hidden');
 
   statusText.textContent='Click Start Camera to take another photo.';
@@ -132,12 +138,17 @@ document.getElementById('use').onclick=()=>{
   if(!capturedPhoto)return;
 
   if(!safeReturnOrigin){
-    statusText.textContent='Invalid or missing Apps Script return address. Launch the camera again from PICKLEBALL HUB.';
+    statusText.textContent='DEBUG: Invalid or missing Apps Script return address.';
     return;
   }
 
-  if(!window.opener || window.opener.closed){
-    statusText.textContent='The organizer window connection is missing. Keep PICKLEBALL HUB open and launch the camera again from its Webcam button.';
+  if(!window.opener){
+    statusText.textContent='DEBUG: Parent window is missing.';
+    return;
+  }
+
+  if(window.opener.closed){
+    statusText.textContent='DEBUG: Parent window is closed.';
     return;
   }
 
@@ -151,7 +162,9 @@ document.getElementById('use').onclick=()=>{
     statusText.textContent='Photo sent. Waiting for PICKLEBALL HUB...';
     document.getElementById('use').disabled=true;
 
-    setTimeout(()=>window.close(),1200);
+    setTimeout(()=>{
+      window.close();
+    },1200);
 
   }catch(e){
     statusText.textContent='Could not send photo: '+e.message;
