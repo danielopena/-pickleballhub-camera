@@ -1,0 +1,143 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>PICKLEBALL HUB - Camera</title>
+<style>
+body {
+  font-family: Arial, sans-serif;
+  background: #101b16;
+  color: white;
+  text-align: center;
+  padding: 20px;
+}
+.container {
+  max-width: 650px;
+  margin: auto;
+}
+video, canvas, #preview {
+  width: 100%;
+  max-width: 560px;
+  border-radius: 12px;
+  background: #26352d;
+  margin: 12px auto;
+}
+button {
+  padding: 13px 20px;
+  margin: 6px;
+  border: 0;
+  border-radius: 8px;
+  cursor: pointer;
+  font-weight: bold;
+}
+.primary { background: #20b45a; color: white; }
+.secondary { background: #35483c; color: white; }
+#status { color: #b9d8c4; margin: 16px; }
+.hidden { display: none; }
+</style>
+</head>
+<body>
+<div class="container">
+  <h2>🏓 PICKLEBALL HUB</h2>
+  <h3>Open Play - Webcam Capture</h3>
+
+  <p id="status">Click Start Camera to request permission.</p>
+
+  <video id="video" autoplay playsinline muted></video>
+  <canvas id="canvas" class="hidden"></canvas>
+  <img id="preview" class="hidden" alt="Captured photo">
+
+  <div>
+    <button class="primary" id="start">Start Camera</button>
+    <button class="primary hidden" id="capture">Capture Photo</button>
+    <button class="secondary hidden" id="retake">Retake</button>
+    <button class="primary hidden" id="use">Use This Photo</button>
+  </div>
+</div>
+
+<script>
+let stream = null;
+let capturedPhoto = null;
+
+const video = document.getElementById("video");
+const canvas = document.getElementById("canvas");
+const preview = document.getElementById("preview");
+const statusText = document.getElementById("status");
+
+function stopCamera() {
+  if (stream) {
+    stream.getTracks().forEach(track => track.stop());
+    stream = null;
+  }
+}
+
+document.getElementById("start").onclick = async () => {
+  try {
+    if (!navigator.mediaDevices ||
+        !navigator.mediaDevices.getUserMedia) {
+      throw new Error("Camera API unavailable. Open this page using HTTPS.");
+    }
+
+    statusText.textContent = "Requesting camera permission...";
+    stream = await navigator.mediaDevices.getUserMedia({
+      video: { facingMode: "user" },
+      audio: false
+    });
+
+    video.srcObject = stream;
+    await video.play();
+
+    statusText.textContent = "Camera ready. Position the player and capture.";
+    document.getElementById("start").classList.add("hidden");
+    document.getElementById("capture").classList.remove("hidden");
+
+  } catch (err) {
+    statusText.textContent =
+      "Camera error: " + err.name + " - " + err.message;
+  }
+};
+
+document.getElementById("capture").onclick = () => {
+  if (!video.videoWidth) {
+    statusText.textContent = "Camera is not ready yet.";
+    return;
+  }
+
+  canvas.width = video.videoWidth;
+  canvas.height = video.videoHeight;
+  canvas.getContext("2d").drawImage(video, 0, 0);
+
+  capturedPhoto = canvas.toDataURL("image/jpeg", 0.85);
+  preview.src = capturedPhoto;
+
+  video.classList.add("hidden");
+  preview.classList.remove("hidden");
+  document.getElementById("capture").classList.add("hidden");
+  document.getElementById("retake").classList.remove("hidden");
+  document.getElementById("use").classList.remove("hidden");
+
+  stopCamera();
+  statusText.textContent = "Photo captured. Review your photo.";
+};
+
+document.getElementById("retake").onclick = () => {
+  preview.classList.add("hidden");
+  video.classList.remove("hidden");
+  document.getElementById("retake").classList.add("hidden");
+  document.getElementById("use").classList.add("hidden");
+  document.getElementById("start").classList.remove("hidden");
+  statusText.textContent = "Click Start Camera to take another photo.";
+};
+
+document.getElementById("use").onclick = () => {
+  if (!capturedPhoto) return;
+  statusText.textContent =
+    "Photo captured successfully. Camera test is complete.";
+};
+
+window.addEventListener("pagehide", stopCamera);
+</script>
+</body>
+</html>
