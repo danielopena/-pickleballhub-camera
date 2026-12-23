@@ -1,19 +1,165 @@
+
 <!DOCTYPE html>
-<html lang="en"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>PICKLEBALL HUB - Camera</title>
-<style>body{font-family:Arial,sans-serif;background:#101b16;color:#fff;text-align:center;padding:20px}.container{max-width:650px;margin:auto}video,canvas,#preview{width:100%;max-width:560px;border-radius:12px;background:#26352d;margin:12px auto}button{padding:13px 20px;margin:6px;border:0;border-radius:8px;cursor:pointer;font-weight:bold}.primary{background:#20b45a;color:white}.secondary{background:#35483c;color:white}#status{color:#b9d8c4;margin:16px}.hidden{display:none}</style></head>
-<body><div class="container"><h2>🏓 PICKLEBALL HUB</h2><h3>Open Play - Webcam Capture</h3><p id="status">Click Start Camera to request permission.</p><video id="video" autoplay playsinline muted></video><canvas id="canvas" class="hidden"></canvas><img id="preview" class="hidden" alt="Captured photo"><div><button class="primary" id="start">Start Camera</button><button class="primary hidden" id="capture">Capture Photo</button><button class="secondary hidden" id="retake">Retake</button><button class="primary hidden" id="use">Use This Photo</button></div></div>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>PICKLEBALL HUB - Camera</title>
+<style>
+body{font-family:Arial,sans-serif;background:#101b16;color:#fff;text-align:center;padding:20px}
+.container{max-width:650px;margin:auto}
+video,canvas,#preview{width:100%;max-width:560px;border-radius:12px;background:#26352d;margin:12px auto}
+button{padding:13px 20px;margin:6px;border:0;border-radius:8px;cursor:pointer;font-weight:bold}
+.primary{background:#20b45a;color:white}
+.secondary{background:#35483c;color:white}
+#status{color:#b9d8c4;margin:16px}
+.hidden{display:none}
+</style>
+</head>
+<body>
+<div class="container">
+<h2>🏓 PICKLEBALL HUB</h2>
+<h3>Open Play - Webcam Capture</h3>
+<p id="status">Click Start Camera to request permission.</p>
+<video id="video" autoplay playsinline muted></video>
+<canvas id="canvas" class="hidden"></canvas>
+<img id="preview" class="hidden" alt="Captured photo">
+<div>
+<button class="primary" id="start">Start Camera</button>
+<button class="primary hidden" id="capture">Capture Photo</button>
+<button class="secondary hidden" id="retake">Retake</button>
+<button class="primary hidden" id="use">Use This Photo</button>
+</div>
+</div>
+
 <script>
 let stream=null,capturedPhoto=null;
+
 const params=new URLSearchParams(location.search);
 const target=params.get('target')==='receipt'?'receipt':'photo';
 const returnOrigin=params.get('returnOrigin')||'';
+
 let safeReturnOrigin='';
-try{const u=new URL(returnOrigin);if(u.protocol==='https:'&&['script.google.com','script.googleusercontent.com'].includes(u.hostname))safeReturnOrigin=u.origin;}catch(e){}
-const video=document.getElementById('video'),canvas=document.getElementById('canvas'),preview=document.getElementById('preview'),statusText=document.getElementById('status');
-function stopCamera(){if(stream){stream.getTracks().forEach(t=>t.stop());stream=null;}}
-document.getElementById('start').onclick=async()=>{try{if(!navigator.mediaDevices?.getUserMedia)throw new Error('Camera API unavailable. Open this page using HTTPS.');statusText.textContent='Requesting camera permission...';stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:'user'},audio:false});video.srcObject=stream;await video.play();statusText.textContent='Camera ready. Position the player and capture.';document.getElementById('start').classList.add('hidden');document.getElementById('capture').classList.remove('hidden');}catch(e){statusText.textContent='Camera error: '+e.name+' - '+e.message;}};
-document.getElementById('capture').onclick=()=>{if(!video.videoWidth){statusText.textContent='Camera is not ready yet.';return;}const w=Math.min(video.videoWidth,1600),h=Math.round(video.videoHeight*w/video.videoWidth);canvas.width=w;canvas.height=h;canvas.getContext('2d').drawImage(video,0,0,w,h);capturedPhoto=canvas.toDataURL('image/jpeg',.85);preview.src=capturedPhoto;video.classList.add('hidden');preview.classList.remove('hidden');document.getElementById('capture').classList.add('hidden');document.getElementById('retake').classList.remove('hidden');document.getElementById('use').classList.remove('hidden');stopCamera();statusText.textContent='Photo captured. Review it, then choose Use This Photo.';};
-document.getElementById('retake').onclick=()=>{capturedPhoto=null;preview.classList.add('hidden');video.classList.remove('hidden');document.getElementById('retake').classList.add('hidden');document.getElementById('use').classList.add('hidden');document.getElementById('start').classList.remove('hidden');statusText.textContent='Click Start Camera to take another photo.';};
-document.getElementById('use').onclick=()=>{if(!capturedPhoto)return;if(!safeReturnOrigin||!window.opener||window.opener.closed){statusText.textContent='Cannot return photo. Keep the organizer portal open and launch Webcam again from that page.';return;}window.opener.postMessage({type:'PHUB_CAMERA_CAPTURE',target,dataUrl:capturedPhoto},safeReturnOrigin);statusText.textContent='Photo sent to PICKLEBALL HUB. You can close this window.';document.getElementById('use').disabled=true;setTimeout(()=>window.close(),700);};
+
+try{
+  const u=new URL(returnOrigin);
+  const validHost=
+    u.hostname==='script.google.com' ||
+    u.hostname.endsWith('.script.googleusercontent.com') ||
+    u.hostname==='script.googleusercontent.com';
+
+  if(u.protocol==='https:' && validHost){
+    safeReturnOrigin=u.origin;
+  }
+}catch(e){}
+
+const video=document.getElementById('video');
+const canvas=document.getElementById('canvas');
+const preview=document.getElementById('preview');
+const statusText=document.getElementById('status');
+
+function stopCamera(){
+  if(stream){
+    stream.getTracks().forEach(t=>t.stop());
+    stream=null;
+  }
+}
+
+document.getElementById('start').onclick=async()=>{
+  try{
+    if(!navigator.mediaDevices?.getUserMedia)
+      throw new Error('Camera API unavailable. Open using HTTPS.');
+
+    statusText.textContent='Requesting camera permission...';
+
+    stream=await navigator.mediaDevices.getUserMedia({
+      video:{facingMode:'user'},
+      audio:false
+    });
+
+    video.srcObject=stream;
+    await video.play();
+
+    statusText.textContent='Camera ready. Position the player and capture.';
+    document.getElementById('start').classList.add('hidden');
+    document.getElementById('capture').classList.remove('hidden');
+
+  }catch(e){
+    statusText.textContent='Camera error: '+e.name+' - '+e.message;
+  }
+};
+
+document.getElementById('capture').onclick=()=>{
+  if(!video.videoWidth){
+    statusText.textContent='Camera is not ready yet.';
+    return;
+  }
+
+  const w=Math.min(video.videoWidth,1600);
+  const h=Math.round(video.videoHeight*w/video.videoWidth);
+
+  canvas.width=w;
+  canvas.height=h;
+  canvas.getContext('2d').drawImage(video,0,0,w,h);
+
+  capturedPhoto=canvas.toDataURL('image/jpeg',0.85);
+  preview.src=capturedPhoto;
+
+  video.classList.add('hidden');
+  preview.classList.remove('hidden');
+
+  document.getElementById('capture').classList.add('hidden');
+  document.getElementById('retake').classList.remove('hidden');
+  document.getElementById('use').classList.remove('hidden');
+
+  stopCamera();
+  statusText.textContent='Photo captured. Review it, then choose Use This Photo.';
+};
+
+document.getElementById('retake').onclick=()=>{
+  capturedPhoto=null;
+  preview.classList.add('hidden');
+  video.classList.remove('hidden');
+
+  document.getElementById('retake').classList.add('hidden');
+  document.getElementById('use').classList.add('hidden');
+  document.getElementById('start').classList.remove('hidden');
+
+  statusText.textContent='Click Start Camera to take another photo.';
+};
+
+document.getElementById('use').onclick=()=>{
+  if(!capturedPhoto)return;
+
+  if(!safeReturnOrigin){
+    statusText.textContent='Invalid or missing Apps Script return address. Launch the camera again from PICKLEBALL HUB.';
+    return;
+  }
+
+  if(!window.opener || window.opener.closed){
+    statusText.textContent='The organizer window connection is missing. Keep PICKLEBALL HUB open and launch the camera again from its Webcam button.';
+    return;
+  }
+
+  try{
+    window.opener.postMessage({
+      type:'PHUB_CAMERA_CAPTURE',
+      target:target,
+      dataUrl:capturedPhoto
+    },safeReturnOrigin);
+
+    statusText.textContent='Photo sent. Waiting for PICKLEBALL HUB...';
+    document.getElementById('use').disabled=true;
+
+    setTimeout(()=>window.close(),1200);
+
+  }catch(e){
+    statusText.textContent='Could not send photo: '+e.message;
+    document.getElementById('use').disabled=false;
+  }
+};
+
 window.addEventListener('pagehide',stopCamera);
-</script></body></html>
+</script>
+</body>
+</html>
